@@ -44,7 +44,7 @@
     "README.md"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo",
     "test:hooks": "npm run build:core && node ./scripts/run-targeted-test.mjs tests/*.test.mjs tests/**/*.test.mjs",
     "test:file": "node ./scripts/run-targeted-test.mjs",
     "job:dispatch": "npm run build:core && node ./scripts/run-codex-dispatch-job.mjs",
@@ -78,7 +78,7 @@
     "ui-kit:check": "node ./scripts/sync-ui-kit.mjs --check",
     "install:dashboard": "npm --prefix dashboard ci --include=dev",
     "build:dashboard": "npm run install:dashboard && npm --prefix dashboard run build",
-    "build:core": "rm -rf dist && tsc && node ./scripts/copy-manifest.mjs",
+    "build:core": "node ./scripts/build-core.mjs",
     "build": "npm run build:dashboard && npm run build:core",
     "deploy": "./scripts/deploy-local.sh",
     "deploy:local": "./scripts/deploy-local.sh --local",
@@ -86,7 +86,7 @@
     "deploy:minor": "./scripts/deploy-local.sh minor",
     "deploy:major": "./scripts/deploy-local.sh major",
     "cleanup:runtime": "node ./dist/runtime-cleanup.js",
-    "clean": "rm -rf dist",
+    "clean": "rm -rf dist node_modules/.cache/tsc",
     "pack": "npm run build && mkdir -p artifacts && npm pack --pack-destination artifacts",
     "preuninstall": "node ./dist/runtime-cleanup.js",
     "prepublishOnly": "npm run build",
