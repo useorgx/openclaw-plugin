@@ -26,7 +26,7 @@ export function resolveByokEnvOverrides(): Record<string, string> {
   return env;
 }
 
-async function runCommandCollect(input: {
+export async function runCommandCollect(input: {
   command: string;
   args: string[];
   timeoutMs?: number;
@@ -34,19 +34,39 @@ async function runCommandCollect(input: {
 }): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
   const timeoutMs = input.timeoutMs ?? 10_000;
   return await new Promise((resolve, reject) => {
+    const useProcessGroup = process.platform !== "win32";
     const child = spawn(input.command, input.args, {
       env: sanitizedChildProcessEnv(process.env, input.env),
       stdio: ["ignore", "pipe", "pipe"],
+      detached: useProcessGroup,
     });
     let stdout = "";
     let stderr = "";
+    let settled = false;
+
+    const killProcessTree = () => {
+      if (useProcessGroup && typeof child.pid === "number" && child.pid > 0) {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+          return;
+        } catch {
+          // Fall through to direct child kill.
+        }
+      }
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // best effort
+      }
+    };
+
     const timer = timeoutMs
       ? setTimeout(() => {
-          try {
-            child.kill("SIGKILL");
-          } catch {
-            // best effort
-          }
+          if (settled) return;
+          settled = true;
+          killProcessTree();
+          child.stdout?.destroy();
+          child.stderr?.destroy();
           reject(new Error(`Command timed out after ${timeoutMs}ms`));
         }, timeoutMs)
       : null;
@@ -58,10 +78,14 @@ async function runCommandCollect(input: {
       stderr += chunk.toString("utf8");
     });
     child.on("error", (err) => {
+      if (settled) return;
+      settled = true;
       if (timer) clearTimeout(timer);
       reject(err);
     });
     child.on("close", (code) => {
+      if (settled) return;
+      settled = true;
       if (timer) clearTimeout(timer);
       resolve({ stdout, stderr, exitCode: typeof code === "number" ? code : null });
     });
