@@ -93,10 +93,10 @@ jobs:
 
       - name: Verify registry version
         run: |
-          for _ in {1..12}; do
+          for _ in {1..60}; do
             actual="$(npm view "${{ steps.release.outputs.name }}@${{ steps.release.outputs.version }}" version 2>/dev/null || true)"
             test "$actual" = "${{ steps.release.outputs.version }}" && exit 0
-            sleep 5
+            sleep 10
           done
           exit 1
 
